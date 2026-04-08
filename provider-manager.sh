@@ -501,10 +501,15 @@ add_provider() {
   tmp="$(mktemp)"
   model_json="$(build_model_json "$model" "$display_name" "$context_window" "$max_tokens" "$reasoning")"
 
+  local provider_lc full_model
+  provider_lc="$(echo "$name" | tr '[:upper:]' '[:lower:]')"
+  full_model="${provider_lc}/${model}"
+
   jq \
     --arg name "$name" \
     --arg baseUrl "$base_url" \
     --arg apiKey "$api_key" \
+    --arg fullModel "$full_model" \
     --argjson modelObj "$model_json" \
     '
       .models.providers[$name] = {
@@ -513,6 +518,7 @@ add_provider() {
         api: "openai-completions",
         models: [$modelObj]
       }
+      | .agents.defaults.models[$fullModel] = {}
     ' "$CONFIG_FILE" > "$tmp"
 
   mv "$tmp" "$CONFIG_FILE"
@@ -560,14 +566,20 @@ add_model_to_provider() {
   tmp="$(mktemp)"
   model_json="$(build_model_json "$model" "$display_name" "$context_window" "$max_tokens" "$reasoning")"
 
+  local provider_lc full_model
+  provider_lc="$(echo "$name" | tr '[:upper:]' '[:lower:]')"
+  full_model="${provider_lc}/${model}"
+
   jq \
     --arg name "$name" \
     --arg model "$model" \
+    --arg fullModel "$full_model" \
     --argjson modelObj "$model_json" \
     '
       .models.providers[$name].models = (
         ((.models.providers[$name].models // []) | map(select(.id != $model))) + [$modelObj]
       )
+      | .agents.defaults.models[$fullModel] = {}
     ' "$CONFIG_FILE" > "$tmp"
 
   mv "$tmp" "$CONFIG_FILE"
@@ -693,7 +705,19 @@ remove_provider() {
   local tmp
   tmp="$(mktemp)"
 
-  jq --arg name "$name" 'del(.models.providers[$name])' "$CONFIG_FILE" > "$tmp"
+  local provider_lc
+  provider_lc="$(echo "$name" | tr '[:upper:]' '[:lower:]')"
+
+  jq \
+    --arg name "$name" \
+    --arg providerLc "$provider_lc" \
+    '
+      del(.models.providers[$name])
+      | .agents.defaults.models = (
+          (.agents.defaults.models // {})
+          | with_entries(select(.key | startswith($providerLc + "/") | not))
+        )
+    ' "$CONFIG_FILE" > "$tmp"
   mv "$tmp" "$CONFIG_FILE"
   restart_openclaw
   echo "已删除供应商：$name"

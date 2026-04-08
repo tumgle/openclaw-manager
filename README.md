@@ -141,6 +141,8 @@ provider-manager add \
 
 同名供应商会被覆盖。
 
+脚本会自动把新增的 `provider/model` 注册进 `agents.defaults.models`，避免只写入 provider 但 `/models` 不显示。
+
 ---
 
 ## 5. 给已有供应商追加模型
@@ -155,6 +157,14 @@ provider-manager add-model \
 这个不会新建 provider，而是把模型追加到已有 provider 下面。
 
 如果同名模型已存在，会覆盖该模型配置。
+
+脚本现在会自动把新增模型同步注册到：
+
+```bash
+agents.defaults.models["provider/model"]
+```
+
+这样 `/models` 里也能正常看到。
 
 ---
 
