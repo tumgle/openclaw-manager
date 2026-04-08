@@ -13,7 +13,7 @@
 
 ## 一键下载并运行
 
-直接执行：
+直接执行（安装后会自动进入菜单）：
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/tumgle/openclaw-manager/main/install.sh)
